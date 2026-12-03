@@ -1,4 +1,5 @@
 import pickle
+from tqdm import tqdm
 from typing import Optional, List
 from pathlib import Path
 
@@ -10,9 +11,9 @@ USEFUL_SUFFIXES = {".py", ".md", ".txt"}
 class Chunker:
     def __init__(
         self,
+        raw_path: Path,
+        processed_path: Path,
         max_chunk_size: Optional[int] = None,
-        raw_path: Optional[Path] = None,
-        processed_path: Optional[Path] = None,
     ) -> None:
         self.max_chunk_size = max_chunk_size
         self.raw_path = raw_path
@@ -27,7 +28,10 @@ class Chunker:
         with open(file_path, "r") as file:
             try:
                 while chunk := file.read(self.max_chunk_size):
-                    current_last_index += len(chunk)
+                    chunk_len = len(chunk)
+                    if current_first_index == 0:
+                        chunk_len -= 1
+                    current_last_index += chunk_len
                     chunks.append(
                         MinimalSource(
                             file_path=file_path.as_posix(),
@@ -44,7 +48,6 @@ class Chunker:
     def __ast_chunker(self, file_path: Path) -> List[MinimalSource]: ...
 
     def build(self):
-        assert isinstance(self.raw_path, Path)
         try:
             if not self.raw_path.exists() and not self.raw_path.is_dir():
                 raise RuntimeError(f"Failed to load data from {self.raw_path}")
@@ -63,14 +66,17 @@ class Chunker:
 
         except OSError:
             raise RuntimeError(f"Failed to load data from {self.raw_path}")
-        for file in files:
+        for file in tqdm(files, "Chunking"):
             self.chunks.extend(self.__fixed_size_chunker(file))
+        assert isinstance(self.max_chunk_size, int)
+        for chunk in tqdm(self.chunks, "Verifying Chunks"):
+            if chunk.len > self.max_chunk_size:
+                raise RuntimeError("Invalid Chunk Size Detected")
 
     def save(self):
-        assert isinstance(self.processed_path, Path)
         pkl_path = self.processed_path / "chunks.pkl"
         try:
-            with open(pkl_path, 'wb') as f:
+            with open(pkl_path, "wb") as f:
                 pickle.dump(self.chunks, f)
         except OSError:
             raise RuntimeError(f"Failed to save {pkl_path}")
@@ -80,7 +86,7 @@ class Chunker:
         assert isinstance(self.processed_path, Path)
         pkl_path = self.processed_path / "chunks.pkl"
         try:
-            with open(pkl_path, 'rb') as f:
+            with open(pkl_path, "rb") as f:
                 self.chunks = pickle.load(f)
         except OSError:
             raise RuntimeError(f"Failed to load {pkl_path}")

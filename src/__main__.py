@@ -23,11 +23,34 @@ class CLI:
         except OSError:
             raise RuntimeError(f'Failed to create directory: "{processed}"')
 
-        index = Index(max_chunk_size, raw, processed)
+        index = Index(
+            raw,
+            processed,
+            max_chunk_size,
+        )
         index.build()
         index.save()
 
-    def search(self, query: str, k: int = 5): ...
+    def search(
+        self,
+        query: str,
+        k: int = 5,
+        raw_path: str = "data/raw/",
+        processed_path: str = "data/processed/",
+    ):
+        raw = Path(raw_path)
+        processed = Path(processed_path)
+        if not processed.exists() or not processed.is_dir():
+            raise RuntimeError(
+                f"Failed to load processed data from {processed_path}"
+            )
+        index = Index(
+            raw,
+            processed,
+        )
+        index.load()
+        chunks = index.search(query, k)
+        print(chunks)
 
     def answer(self, query: str, k: int = 5): ...
 

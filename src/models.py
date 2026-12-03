@@ -19,6 +19,10 @@ class MinimalSource(BaseModel):
         )
 
     @property
+    def len(self) -> int:
+        return self.last_character_index - self.first_character_index + 1
+
+    @property
     def content(self) -> str:
         try:
             with open(self.file_path, "r") as f:
