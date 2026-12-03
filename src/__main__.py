@@ -1,9 +1,31 @@
 import fire
+import sys
+from pathlib import Path
+
+from .index import Index
 
 
 class CLI:
+    def index(
+        self,
+        max_chunk_size: int = 2000,
+        raw_path: str = "data/raw/",
+        processed_path: str = "data/processed/",
+    ):
+        if not 0 < max_chunk_size <= 2000:
+            raise RuntimeError(f'Invalid max_chunk_size: "{max_chunk_size}"')
+        raw = Path(raw_path)
+        if not raw.exists() or not raw.is_dir():
+            raise RuntimeError(f'Failed to read from: "{raw}"')
+        processed = Path(processed_path)
+        try:
+            processed.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            raise RuntimeError(f'Failed to create directory: "{processed}"')
 
-    def index(self, max_chunk_size: int = 500): ...
+        index = Index(max_chunk_size, raw, processed)
+        index.build()
+        index.save()
 
     def search(self, query: str, k: int = 5): ...
 
@@ -23,4 +45,7 @@ class CLI:
 
 
 if __name__ == "__main__":
-    fire.Fire(CLI)
+    try:
+        fire.Fire(CLI)
+    except RuntimeError as e:
+        print(f"Error: {e}", file=sys.stderr)
