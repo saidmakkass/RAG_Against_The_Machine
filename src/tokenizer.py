@@ -3,12 +3,16 @@ from typing import List
 from string import punctuation
 from pathlib import Path
 
+clean = dict()
+
 
 def clean_text(text: str) -> str:
-    text = text.lower()
-    text = text.translate(str.maketrans("", "", punctuation))
-
-    return text
+    if text in clean:
+        return clean[text]
+    cleaned = text.lower()
+    cleaned = cleaned.translate(str.maketrans("", "", punctuation))
+    clean[text] = cleaned
+    return cleaned
 
 
 def load_stopwords() -> set:
@@ -24,13 +28,14 @@ def load_stopwords() -> set:
 
 def tokenize_text(text: str) -> List[str]:
     stopwords = load_stopwords()
-    snowball = nltk.stem.SnowballStemmer("english")
+    # snowball = nltk.stem.SnowballStemmer("english")
+    stemmer = nltk.stem.PorterStemmer()
 
     tokens = []
-    text = clean_text(text)
     terms = text.split()
+    terms = [clean_text(t) for t in terms]
     for term in terms:
-        stem = snowball.stem(term)
+        stem = stemmer.stem(term)
         if stem not in stopwords:
             tokens.append(stem)
 
